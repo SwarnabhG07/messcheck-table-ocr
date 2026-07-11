@@ -3,8 +3,9 @@ import io
 from celery import Celery
 import camelot
 
+redis_url = os.environ.get("REDIS_URL", "redis://redis:6379/0")
 celery_app = Celery(
-    "tasks", broker="redis://redis:6379/0", backend="redis://redis:6379/0"
+    "tasks", broker=redis_url, backend=redis_url
 )
 
 
