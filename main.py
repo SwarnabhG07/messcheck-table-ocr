@@ -2,6 +2,8 @@ import os
 import uuid
 import logging
 import io
+import time
+import threading
 import camelot
 from fastapi import FastAPI, UploadFile, File, HTTPException, status, BackgroundTasks, Request
 from fastapi.responses import Response
@@ -21,6 +23,16 @@ logger = logging.getLogger(__name__)
 
 # In-memory store for tasks
 task_store = {}
+
+def cleanup_old_tasks():
+    while True:
+        time.sleep(300)  # run every 5 minutes
+        cutoff = time.time() - 3600 # older than 1 hour
+        expired = [k for k, v in task_store.items() if v.get("created_at", 0) < cutoff]
+        for k in expired:
+            del task_store[k]
+
+threading.Thread(target=cleanup_old_tasks, daemon=True).start()
 
 def process_pdf_background(file_path: str, task_id: str):
     """Heavy CPU task running in a background thread."""
@@ -68,7 +80,7 @@ async def start_extraction(request: Request, background_tasks: BackgroundTasks, 
     with open(saved_path, "wb") as f:
         f.write(content)
 
-    task_store[task_id] = {"status": "PENDING"}
+    task_store[task_id] = {"status": "PENDING", "created_at": time.time()}
     background_tasks.add_task(process_pdf_background, saved_path, task_id)
 
     return {"task_id": task_id, "status": "PENDING", "poll_url": f"/status/{task_id}"}
