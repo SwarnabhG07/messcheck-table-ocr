@@ -49,7 +49,10 @@ async def start_extraction(background_tasks: BackgroundTasks, file: UploadFile =
     task_id = str(uuid.uuid4())
     saved_path = os.path.join(UPLOAD_DIR, f"{task_id}.pdf")
 
+    MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
     content = await file.read()
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=413, detail="File too large. Max 10MB.")
     with open(saved_path, "wb") as f:
         f.write(content)
 
