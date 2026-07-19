@@ -2,10 +2,17 @@ import os
 import uuid
 import io
 import camelot
-from fastapi import FastAPI, UploadFile, File, HTTPException, status, BackgroundTasks
+from fastapi import FastAPI, UploadFile, File, HTTPException, status, BackgroundTasks, Request
 from fastapi.responses import Response
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 
+limiter = Limiter(key_func=get_remote_address)
 app = FastAPI(title="Table OCR Service")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 UPLOAD_DIR = "/tmp/pdf_uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
@@ -42,7 +49,8 @@ async def readiness():
     return {"status": "healthy"}
 
 @app.post("/extract/", status_code=202)
-async def start_extraction(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
+@limiter.limit("5/minute")
+async def start_extraction(request: Request, background_tasks: BackgroundTasks, file: UploadFile = File(...)):
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDFs allowed.")
 
