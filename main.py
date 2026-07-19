@@ -1,5 +1,6 @@
 import os
 import uuid
+import logging
 import io
 import camelot
 from fastapi import FastAPI, UploadFile, File, HTTPException, status, BackgroundTasks, Request
@@ -15,6 +16,8 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 UPLOAD_DIR = "/tmp/pdf_uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+logger = logging.getLogger(__name__)
 
 # In-memory store for tasks
 task_store = {}
@@ -34,7 +37,8 @@ def process_pdf_background(file_path: str, task_id: str):
         task_store[task_id] = {"status": "SUCCESS", "csv_data": csv_buffer.getvalue()}
 
     except Exception as e:
-        task_store[task_id] = {"status": "FAILED", "error": str(e)}
+        logger.error(f"Task {task_id} failed: {e}", exc_info=True)
+        task_store[task_id] = {"status": "FAILED", "error": "Processing failed"}
 
     finally:
         if os.path.exists(file_path):
